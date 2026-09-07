@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as authApi from '../api/authApi';
-import { getToken, setToken as persistToken } from '../api/axios';
+import { AUTH_EXPIRED_EVENT, getToken, setToken as persistToken } from '../api/axios';
 import { AuthContext } from './AuthContextObject';
 
 /* Replaces: src/context/AuthContext.jsx */
@@ -41,6 +41,19 @@ export function AuthProvider({ children }) {
     persistToken(null);
     persistUser(null);
     setUser(null);
+  }, []);
+
+  // The axios interceptor clears the stored token itself (it has no access
+  // to this context), then fires this event so the session actually ends —
+  // otherwise `user` stays truthy and ProtectedRoute keeps rendering the
+  // protected page while every request on it 401s.
+  useEffect(() => {
+    const onAuthExpired = () => {
+      persistUser(null);
+      setUser(null);
+    };
+    window.addEventListener(AUTH_EXPIRED_EVENT, onAuthExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onAuthExpired);
   }, []);
 
   const value = useMemo(

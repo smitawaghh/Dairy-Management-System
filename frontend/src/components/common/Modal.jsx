@@ -13,11 +13,23 @@ import { X } from 'lucide-react';
 export default function Modal({ open, onClose, title, footer, size = 'md', children }) {
   const dialogRef = useRef(null);
 
+  /* Callers pass a fresh `onClose` closure on every render (e.g. a page's
+     form state changing on each keystroke), so it can't be a dependency of
+     the focus-management effect below — including it there re-ran the
+     effect on every keystroke, which re-triggered the "restore previous
+     focus" cleanup and stole focus back from whatever input the user was
+     typing in. A ref keeps the callback fresh without retriggering the
+     effect on anything but `open` actually changing. */
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   useEffect(() => {
     if (!open) return undefined;
 
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose?.();
+      if (event.key === 'Escape') onCloseRef.current?.();
     };
     document.addEventListener('keydown', onKeyDown);
 
@@ -28,7 +40,7 @@ export default function Modal({ open, onClose, title, footer, size = 'md', child
       document.removeEventListener('keydown', onKeyDown);
       if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

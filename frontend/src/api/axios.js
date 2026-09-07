@@ -35,6 +35,13 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+/** Fired whenever a request comes back 401 (missing/expired/invalid JWT), so
+ *  AuthContext — which this module can't import directly without a circular
+ *  dependency — can clear the stale `user` it's holding in React state and
+ *  the page can redirect to /login instead of sitting on a "logged in" view
+ *  that 401s on every subsequent call. */
+export const AUTH_EXPIRED_EVENT = 'ks:auth-expired';
+
 // Backend's ApiError shape: { timestamp, status, error, message, validationErrors }.
 // Normalized here so every page can read `error.message` / `error.fieldErrors`
 // without knowing whether the failure was network, validation, or server-side.
@@ -44,7 +51,10 @@ api.interceptors.response.use(
     const status = error.response?.status;
     const body = error.response?.data;
 
-    if (status === 401) setToken(null);
+    if (status === 401) {
+      setToken(null);
+      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+    }
 
     return Promise.reject({
       status: status ?? 0,

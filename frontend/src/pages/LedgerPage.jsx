@@ -33,15 +33,26 @@ export default function LedgerPage() {
   }, []);
 
   useEffect(() => {
-    if (!farmerId) return;
+    if (!farmerId) return undefined;
+
+    // Guards against switching farmers before the previous request settles —
+    // without this, an earlier farmer's slower response can arrive after a
+    // later one and overwrite it with stale data.
+    let cancelled = false;
+
     Promise.all([ledgerApi.listLedgerByFarmer(farmerId), ledgerApi.getFarmerBalance(farmerId)])
       .then(([ledgerEntries, farmerBalance]) => {
+        if (cancelled) return;
         setEntries(ledgerEntries);
         setBalance(farmerBalance);
         setError(null);
       })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+      .catch((err) => !cancelled && setError(err.message))
+      .finally(() => !cancelled && setLoading(false));
+
+    return () => {
+      cancelled = true;
+    };
   }, [farmerId]);
 
   const handleFarmerChange = (event) => {
